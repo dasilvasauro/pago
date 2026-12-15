@@ -1,5 +1,5 @@
 // Service worker do Pago: app disponível offline + lembretes periódicos.
-const VERSION = 'pago-v1.8.0';
+const VERSION = 'pago-v1.9.0';
 const SHELL = [
   './',
   'index.html',
@@ -23,6 +23,7 @@ const SHELL = [
   'js/core/data.js',
   'js/core/notify.js',
   'js/core/native.js',
+  'js/core/selftest.js',
   'js/core/seed.js',
   'js/core/methods.js',
   'js/core/snooze.js',
@@ -35,6 +36,8 @@ const SHELL = [
   'js/vendor/qrcode.js',
   'js/vendor/jsqr.js',
   'js/views/gate.js',
+  'js/views/onboarding.js',
+  'js/views/testlab.js',
   'js/views/txform.js',
   'js/views/dashboard.js',
   'js/views/diary.js',

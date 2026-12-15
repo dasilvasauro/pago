@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Run financial logic self-test suite
+        run: npm test
+
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
 

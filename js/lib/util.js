@@ -41,6 +41,24 @@ export function moneyShort(c) {
 export const fmtInputMoney = (c) =>
   (Math.abs(c || 0) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+export function parseMoney(raw, allowNeg = false) {
+  const s = String(raw ?? '').trim();
+  if (!s) return 0;
+  const neg = allowNeg && (s.startsWith('-') || s.startsWith('−'));
+  const clean = s.replace(/[^\d.,]/g, '');
+  if (!clean) return 0;
+  let normalized;
+  if (clean.includes(',')) {
+    normalized = clean.replace(/\./g, '').replace(',', '.');
+  } else if ((clean.match(/\./g) || []).length > 1) {
+    normalized = clean.replace(/\./g, '');
+  } else {
+    normalized = clean;
+  }
+  const v = Math.round((parseFloat(normalized) || 0) * 100);
+  return neg ? -v : v;
+}
+
 // Divide um total em n parcelas; o resto de centavos vai para a primeira.
 export function splitParts(total, n) {
   n = Math.max(1, n | 0);
@@ -116,4 +134,34 @@ export function relDay(s, ref = today()) {
   if (n === 1) return 'amanhã';
   if (n === -1) return 'ontem';
   return n > 1 ? `em ${n} dias` : `há ${-n} dias`;
+}
+
+// Estimativa de referência (tabela progressiva brasileira INSS + IRRF) a partir do salário bruto em centavos.
+export function estimateNetSalary(grossCents) {
+  const gross = grossCents / 100;
+  if (gross <= 0) return { net: 0, inss: 0, irrf: 0 };
+  const inssBands = [
+    [1518.0, 0.075],
+    [2793.88, 0.09],
+    [4190.83, 0.12],
+    [8157.41, 0.14],
+  ];
+  let inss = 0;
+  let prev = 0;
+  for (const [capVal, rate] of inssBands) {
+    if (gross > prev) {
+      inss += (Math.min(gross, capVal) - prev) * rate;
+      prev = capVal;
+    }
+  }
+  const base = Math.min(Math.max(0, gross - inss), Math.max(0, gross - 564.8));
+  let irrf = 0;
+  if (base > 4664.68) irrf = base * 0.275 - 896.0;
+  else if (base > 3751.05) irrf = base * 0.225 - 662.77;
+  else if (base > 2826.65) irrf = base * 0.15 - 381.44;
+  else if (base > 2259.2) irrf = base * 0.075 - 169.44;
+  irrf = Math.max(0, irrf);
+  const inssCents = Math.round(inss * 100);
+  const irrfCents = Math.round(irrf * 100);
+  return { net: Math.max(0, grossCents - inssCents - irrfCents), inss: inssCents, irrf: irrfCents };
 }

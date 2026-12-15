@@ -14,7 +14,10 @@ import { initPickers, popover } from './ui/pickers.js';
 import { openCalc } from './ui/calc.js';
 import { who } from './state.js';
 import * as gate from './views/gate.js';
-import { maybeSummary } from './views/summary.js';
+import { runOnboarding } from './views/onboarding.js';
+import { openTestLab } from './views/testlab.js';
+import { INTERACTIVE_SCENARIOS } from './core/selftest.js';
+import { maybeSummary, showSummary } from './views/summary.js';
 import { openTx, openPay } from './views/txform.js';
 import * as dashboard from './views/dashboard.js';
 import * as diary from './views/diary.js';
@@ -23,7 +26,7 @@ import * as wallet from './views/wallet.js';
 import * as settings from './views/settings.js';
 import { app } from './state.js';
 
-app.version = '1.8.0';
+app.version = '1.9.0';
 const VIEWS = { inicio: dashboard, diario: diary, planejar: plan, carteira: wallet, ajustes: settings };
 const NAV = [
   ['inicio', 'Início', 'home'],
@@ -106,6 +109,10 @@ async function boot() {
   if (app.mode === 'cloud') await startCloud(idb);
   else await ensureMember();
 
+  if (fresh) {
+    await runOnboarding({ onThemeChange: applyTheme });
+  }
+
   gate.closeGate();
   start();
   if (res.rejected) toast(`${res.rejected} registros com falha de integridade foram descartados${app.mode === 'cloud' ? ' e serão baixados de novo' : ''}.`);
@@ -156,11 +163,19 @@ async function bootTest(idb) {
   store.setMe('local');
   await store.initStore(idb, key);
   if (!store.snapshot().cat.length) {
+    const scenarioId = localStorage.getItem('pago.testScenario') || '';
+    const scenario = INTERACTIVE_SCENARIOS.find((s) => s.id === scenarioId) || null;
+    localStorage.removeItem('pago.testScenario');
     document.getElementById('gate').hidden = false;
-    document.getElementById('gate').innerHTML = `<div class="gate-card"><h1>Pago</h1><p class="gate-lead">Preparando dados de teste…</p></div>`;
+    document.getElementById('gate').innerHTML = `<div class="gate-card"><h1>Pago</h1><p class="gate-lead">${scenario ? `Preparando cenário: ${esc(scenario.name)}…` : 'Preparando dados de teste…'}</p></div>`;
     await ensureMember();
-    await seedDemo();
-    await idb.put('meta', today(), 'lastSeen');
+    if (scenario) {
+      await scenario.populate(store, seedCategories, today());
+      await idb.put('meta', addDays(today(), scenario.lastSeenOffset ?? -1), 'lastSeen');
+    } else {
+      await seedDemo();
+      await idb.put('meta', today(), 'lastSeen');
+    }
     gate.closeGate();
   }
   start();
@@ -392,10 +407,11 @@ function testbar() {
       <div class="tb-actions">
         <label class="tb-sim"><input type="checkbox" data-sim ${localStorage.getItem('pago.sim') !== '0' ? 'checked' : ''}>Simular uso</label>
         <button type="button" data-adv="1">+1 dia</button><button type="button" data-adv="7">+7</button><button type="button" data-adv="30">+30</button>
-        <button type="button" data-real>Hoje real</button><button type="button" data-sum>Resumo</button>
+        <button type="button" data-real>Hoje real</button><button type="button" data-sum>Resumo</button><button type="button" data-lab>Roteiros</button>
       </div>`;
     bar.querySelector('[data-sim]').onchange = (e) => localStorage.setItem('pago.sim', e.target.checked ? '1' : '0');
     bar.querySelectorAll('[data-adv]').forEach((b) => (b.onclick = () => advance(Number(b.dataset.adv))));
+    bar.querySelector('[data-lab]').onclick = openTestLab;
     bar.querySelector('[data-real]').onclick = async () => {
       resetClock();
       await app.idb.put('meta', today(), 'lastSeen');
@@ -510,6 +526,34 @@ app.actions = {
     await deleteDB('pago-test');
     resetClock();
     location.reload();
+  },
+  openTestLab() {
+    openTestLab();
+  },
+  async runOnboarding() {
+    const saved = await runOnboarding({ onThemeChange: applyTheme, rerun: true });
+    if (saved) {
+      toast('Configuração inicial atualizada');
+      rerender();
+    }
+  },
+  async loadTestScenario(scenarioId) {
+    localStorage.setItem('pago.test', '1');
+    localStorage.setItem('pago.testScenario', scenarioId);
+    app.idb?.close?.();
+    await deleteDB('pago-test');
+    resetClock();
+    location.hash = '#inicio';
+    location.reload();
+  },
+  async simulateAbsence(days) {
+    if (!app.test) return;
+    const from = today();
+    shiftDays(days);
+    render(false);
+    syncWidgets().catch(() => {});
+    notify.writeSchedule(app.idb).catch(() => {});
+    showSummary(from, addDays(today(), -1));
   },
 };
 

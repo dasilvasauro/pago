@@ -121,10 +121,12 @@ export function render(el) {
   </section>
 
   <section class="block">
-    <header class="block-head"><h3>Modo de teste</h3>${tip('Abre um espaço separado com dados fictícios e controles para avançar os dias. Nada é enviado para a nuvem e os dados reais não são tocados.')}</header>
+    <header class="block-head"><h3>Modo de teste e verificação</h3>${tip('Abre um espaço separado com dados fictícios, permite executar a suíte de verificação da lógica financeira (7 roteiros) ou refazer o assistente inicial.')}</header>
     <div class="set-card">
       <div class="set-actions">
         <button type="button" class="btn ${app.test ? 'primary' : 'ghost'}" data-test>${icon('flask')}${app.test ? 'Sair do modo de teste' : 'Entrar no modo de teste'}</button>
+        <button type="button" class="btn ghost" data-testlab>${icon('diary')}Laboratório de testes (7 roteiros)</button>
+        <button type="button" class="btn ghost" data-onboarding>Assistente inicial</button>
         ${app.test ? `<button type="button" class="btn ghost danger-text" data-test-reset>Recomeçar dados de teste</button>` : ''}
       </div>
     </div>
@@ -241,6 +243,8 @@ export function render(el) {
   on('[data-lock]', () => app.actions.lock());
   on('[data-pass]', () => app.actions.changePass());
   on('[data-test]', () => app.actions.toggleTest());
+  on('[data-testlab]', () => app.actions.openTestLab());
+  on('[data-onboarding]', () => app.actions.runOnboarding());
   on('[data-test-reset]', async () => {
     if (await confirmDialog('Apagar os dados de teste e gerar novos?', { ok: 'Recomeçar', danger: true })) app.actions.resetTest();
   });
