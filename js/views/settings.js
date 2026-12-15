@@ -1,6 +1,7 @@
 import * as store from '../core/store.js';
 import * as sync from '../core/sync.js';
 import * as notify from '../core/notify.js';
+import { isNative } from '../core/native.js';
 import { exportBackup, importBackup, exportCSV, openReport, exportICS, compact, storageEstimate } from '../core/data.js';
 import { today } from '../lib/clock.js';
 import { esc, ymOf, addMonths, fmtMonth } from '../lib/util.js';
@@ -59,10 +60,29 @@ export function render(el) {
     </section>
 
     <section class="block">
-      <header class="block-head"><h3>Lembretes</h3>${tip('Avisos de contas e faturas a vencer. Aparecem ao abrir o Pago; no Android, com o app instalado, também em segundo plano. Para avisos em qualquer aparelho com o app fechado, adicione os lembretes ao seu calendário.')}</header>
+      <header class="block-head"><h3>Lembretes</h3>${tip(isNative() ? 'Notificações nativas do Android executadas em segundo plano mesmo com o app fechado, com som personalizável e atalho para pagar direto da notificação.' : 'Avisos de contas e faturas a vencer. Aparecem ao abrir o Pago; no Android, com o app instalado, também em segundo plano. Para avisos em qualquer aparelho com o app fechado, adicione os lembretes ao seu calendário.')}</header>
       <div class="set-card">
-        ${notify.supported() ? `<label class="switch"><input type="checkbox" data-notif ${ns.on && Notification.permission === 'granted' ? 'checked' : ''}><span>Notificações de vencimento</span></label>` : `<p class="set-line muted">Este navegador não oferece notificações.</p>`}
+        ${notify.supported() ? `<label class="switch"><input type="checkbox" data-notif ${ns.on && (isNative() || Notification.permission === 'granted') ? 'checked' : ''}><span>Notificações de vencimento</span></label>` : `<p class="set-line muted">Este navegador não oferece notificações.</p>`}
         <label class="field inline"><span>Avisar com antecedência de</span><select data-lead>${[0, 1, 2, 3, 5].map((n) => opt(n, n === 0 ? 'No dia' : n === 1 ? '1 dia' : `${n} dias`, n === ns.lead)).join('')}</select></label>
+        ${
+          isNative()
+            ? `<label class="field inline"><span>Horário do lembrete</span><select data-notif-time>${notify.REMINDER_TIMES.map(([lbl, h, m]) => opt(`${h}:${m}`, lbl, ns.hour === h && ns.minute === m)).join('')}</select></label>
+        <label class="field inline"><span>Som da notificação</span><select data-notif-sound>${notify.SOUND_OPTIONS.map(([k, l]) => opt(k, l, ns.sound === k)).join('')}</select></label>
+        <div class="set-actions">
+          <button type="button" class="btn small ghost" data-sound-preview>Ouvir som</button>
+          <button type="button" class="btn small ghost" data-notif-test>Testar notificação</button>
+        </div>
+        <h4 class="sub">O que avisar</h4>
+        <label class="switch"><input type="checkbox" data-nt="due" ${ns.types.due ? 'checked' : ''}><span>Contas a vencer</span></label>
+        <label class="switch"><input type="checkbox" data-nt="late" ${ns.types.late ? 'checked' : ''}><span>Contas atrasadas</span></label>
+        <label class="switch"><input type="checkbox" data-nt="cardDue" ${ns.types.cardDue ? 'checked' : ''}><span>Vencimento de faturas</span></label>
+        <label class="switch"><input type="checkbox" data-nt="cardClose" ${ns.types.cardClose ? 'checked' : ''}><span>Fechamento de faturas</span></label>
+        <label class="switch"><input type="checkbox" data-nt="plans" ${ns.types.plans ? 'checked' : ''}><span>Parcelas de acordos</span></label>
+        <label class="switch"><input type="checkbox" data-nt="income" ${ns.types.income ? 'checked' : ''}><span>Receitas previstas</span></label>
+        <label class="switch"><input type="checkbox" data-notif-mask ${ns.maskValues ? 'checked' : ''}><span>Ocultar valores nas notificações</span></label>
+        <p class="set-line muted">Dica: pressione a tela inicial do celular e adicione os 5 widgets do Pago (Resumo, Vencimentos, Lançamento Rápido, Cartões e Cofrinho).</p>`
+            : ''
+        }
         <button type="button" class="btn ghost" data-ics>${icon('plan')}Adicionar ao calendário (.ics)</button>
       </div>
     </section>
@@ -147,11 +167,47 @@ export function render(el) {
     if (e.target.checked) {
       const ok = await notify.enable();
       e.target.checked = ok;
-      if (!ok) toast('Permissão de notificação negada no navegador.');
-      else notify.check();
+      if (!ok) toast(isNative() ? 'Permissão de notificação negada no Android.' : 'Permissão de notificação negada no navegador.');
+      else {
+        toast('Notificações ativadas');
+        notify.check();
+      }
     } else notify.saveSettings({ ...notify.settings(), on: false });
   });
   $('[data-lead]').addEventListener('change', (e) => notify.saveSettings({ ...notify.settings(), lead: Number(e.target.value) }));
+  if (isNative()) {
+    notify.hasPermission().then((ok) => {
+      const box = $('[data-notif]');
+      if (box && !ok) box.checked = false;
+    });
+    $('[data-notif-time]')?.addEventListener('change', (e) => {
+      const [h, m] = e.target.value.split(':').map(Number);
+      notify.saveSettings({ ...notify.settings(), hour: h, minute: m });
+      toast(`Lembretes agendados para ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+    });
+    $('[data-notif-sound]')?.addEventListener('change', (e) => {
+      const sound = e.target.value;
+      notify.saveSettings({ ...notify.settings(), sound });
+      notify.previewSound(sound);
+    });
+    on('[data-sound-preview]', () => notify.previewSound(notify.settings().sound));
+    on('[data-notif-test]', async () => {
+      let ok = await notify.hasPermission();
+      if (!ok) ok = await notify.enable();
+      if (!ok) return toast('Permita notificações nas configurações do Android.');
+      const sent = await notify.sendTest();
+      toast(sent ? 'Notificação de teste enviada' : 'Não foi possível enviar o teste.');
+    });
+    el.querySelectorAll('[data-nt]').forEach((cb) =>
+      cb.addEventListener('change', () => {
+        const cur = notify.settings();
+        notify.saveSettings({ ...cur, types: { ...cur.types, [cb.dataset.nt]: cb.checked } });
+      }),
+    );
+    $('[data-notif-mask]')?.addEventListener('change', (e) =>
+      notify.saveSettings({ ...notify.settings(), maskValues: e.target.checked }),
+    );
+  }
   on('[data-ics]', exportICS);
 
   $('[data-month]').addEventListener('change', (e) => (reportMonth = e.target.value));

@@ -1,6 +1,7 @@
 import * as store from '../core/store.js';
 import { position, series, monthStats, projection, obligations, balances, cardInfo, firstDate, dueAmount, lateBills } from '../core/domain.js';
 import { lateSnoozed, snoozeLate, snoozeEndsIn, HOUR } from '../core/snooze.js';
+import { syncWidgets } from '../core/native.js';
 import { openLateBills } from './plan.js';
 import { openSuggest } from './suggest.js';
 import { calcAdd } from '../ui/calc.js';
@@ -213,6 +214,7 @@ export function render(el) {
       localStorage.setItem('pago.heroMode', mode);
       counted = false;
       render(el);
+      syncWidgets();
     }),
   );
   el.querySelector('[data-late-pay]')?.addEventListener('click', openLateBills);

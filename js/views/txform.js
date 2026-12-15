@@ -85,7 +85,7 @@ export function openTx(preset = {}) {
     installments: 1,
   };
   let type = d.type === 'ajuste' ? 'ajuste' : d.type;
-  let method = d.method || '';
+  let method = d.method || preset.method || '';
   let contact = d.contact || '';
   const fromV = t ? encodeWallet(t.from, t.via) : preset.fromV || localStorage.getItem(LAST + 'from') || '';
   const toV = t ? encodeWallet(t.to) : preset.toV || localStorage.getItem(LAST + 'to') || '';

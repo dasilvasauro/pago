@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pago</string>
+    <string name="title_activity_main">Pago</string>
+    <string name="package_name">app.pago.finance</string>
+    <string name="custom_url_scheme">app.pago.finance</string>
+
+    <string name="shortcut_expense_short">Saída</string>
+    <string name="shortcut_expense_long">Registrar nova saída</string>
+    <string name="shortcut_income_short">Entrada</string>
+    <string name="shortcut_income_long">Registrar nova entrada</string>
+    <string name="shortcut_plan_short">Vencimentos</string>
+    <string name="shortcut_plan_long">Ver contas e vencimentos</string>
+    <string name="shortcut_calc_short">Calculadora</string>
+    <string name="shortcut_calc_long">Abrir calculadora do Pago</string>
+
+    <string name="widget_summary_name">Pago · Resumo</string>
+    <string name="widget_summary_desc">Dívida total ou saldo total, patrimônio líquido e projeção do mês com modo privacidade.</string>
+    <string name="widget_upcoming_name">Pago · Vencimentos</string>
+    <string name="widget_upcoming_desc">Contas atrasadas e próximos vencimentos com atalho rápido para pagar.</string>
+    <string name="widget_quick_add_name">Pago · Lançamento Rápido</string>
+    <string name="widget_quick_add_desc">Atalhos instantâneos para registrar saída, entrada, Pix ou abrir a calculadora.</string>
+    <string name="widget_cards_name">Pago · Cartões e Vouchers</string>
+    <string name="widget_cards_desc">Faturas abertas, uso de limite dos cartões e saldo de vouchers e dinheiro.</string>
+    <string name="widget_cofrinho_name">Pago · Cofrinho</string>
+    <string name="widget_cofrinho_desc">Progresso da sua meta de cofrinho com atalho rápido para guardar.</string>
+</resources>

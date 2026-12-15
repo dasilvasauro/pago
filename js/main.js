@@ -2,10 +2,12 @@ import { openDB, deleteDB } from './lib/idb.js';
 import { initClock, today, shiftDays, resetClock, clockOffset } from './lib/clock.js';
 import { initHLC } from './lib/hlc.js';
 import { createKey, changePass } from './lib/crypto.js';
-import { uid, esc, fmtDayLong, addDays, debounce, $ } from './lib/util.js';
+import { uid, esc, fmtDayLong, addDays, addMonths, ymOf, debounce, $ } from './lib/util.js';
 import * as store from './core/store.js';
 import * as sync from './core/sync.js';
 import * as notify from './core/notify.js';
+import { obligations } from './core/domain.js';
+import { isNative, syncWidgets, setNativeStatusBar, initNativeBridge } from './core/native.js';
 import { seedCategories, seedDemo, simulateDay, resetSimCache } from './core/seed.js';
 import { icon, initTips, toast, sheet, confirmDialog, COLORS } from './ui/ui.js';
 import { initPickers, popover } from './ui/pickers.js';
@@ -13,7 +15,7 @@ import { openCalc } from './ui/calc.js';
 import { who } from './state.js';
 import * as gate from './views/gate.js';
 import { maybeSummary } from './views/summary.js';
-import { openTx } from './views/txform.js';
+import { openTx, openPay } from './views/txform.js';
 import * as dashboard from './views/dashboard.js';
 import * as diary from './views/diary.js';
 import * as plan from './views/plan.js';
@@ -21,7 +23,7 @@ import * as wallet from './views/wallet.js';
 import * as settings from './views/settings.js';
 import { app } from './state.js';
 
-app.version = '1.7.2';
+app.version = '1.8.0';
 const VIEWS = { inicio: dashboard, diario: diary, planejar: plan, carteira: wallet, ajustes: settings };
 const NAV = [
   ['inicio', 'Início', 'home'],
@@ -243,11 +245,31 @@ function start() {
   route();
   maybeSummary(app.idb);
 
-  const schedule = debounce(() => notify.writeSchedule(app.idb).catch(() => {}), 4000);
+  const schedule = debounce(() => {
+    notify.writeSchedule(app.idb).catch(() => {});
+    syncWidgets().catch(() => {});
+  }, 1500);
   store.subscribe(schedule);
   schedule();
+  syncWidgets().catch(() => {});
   setTimeout(() => notify.check(), 2500);
   setInterval(() => notify.check(), 30 * 60000);
+
+  initNativeBridge({
+    onAction: handleNativeAction,
+    onBack: () => {
+      const closeBtn = document.querySelector('.sheet-back [data-close], .pop-close');
+      if (closeBtn) {
+        closeBtn.click();
+        return true;
+      }
+      if (current && current !== 'inicio') {
+        app.nav('#inicio');
+        return true;
+      }
+      return false;
+    },
+  });
 
   // Virada do dia com o app aberto ou ao voltar para ele.
   const dayCheck = () => {
@@ -271,6 +293,37 @@ function start() {
   });
 }
 
+function handleNativeAction(action) {
+  if (!action) return;
+  if (action === 'open_inicio') return app.nav('#inicio');
+  if (action === 'open_planejar') return app.nav('#planejar');
+  if (action === 'open_carteira') return app.nav('#carteira');
+  if (action === 'open_diario') return app.nav('#diario');
+  if (action === 'open_novo_saida') return openTx({ type: 'saida' });
+  if (action === 'open_novo_entrada') return openTx({ type: 'entrada' });
+  if (action === 'open_novo_pix') return openTx({ type: 'saida', method: 'pix' });
+  if (action === 'open_calc') return openCalc();
+  if (action.startsWith('open_pay:')) {
+    const id = action.slice('open_pay:'.length);
+    const td = today();
+    const ym = ymOf(td);
+    const list = obligations(store.snapshot(), addMonths(ym, -3), addMonths(ym, 2), td);
+    const item = list.find((o) => o.id === id);
+    if (item && !item.paid) {
+      app.nav('#planejar');
+      setTimeout(() => openPay(item), 80);
+    } else {
+      app.nav('#planejar');
+    }
+    return;
+  }
+  if (action.startsWith('open_cofrinho_deposit:')) {
+    const id = action.slice('open_cofrinho_deposit:'.length);
+    app.nav('#carteira');
+    setTimeout(() => openTx({ type: 'transf', toV: `a:${id}`, desc: 'Guardar no cofrinho' }), 80);
+  }
+}
+
 /* ---------- Avatar, tema e saída ---------- */
 function avatar(size) {
   const S = store.snapshot();
@@ -287,7 +340,9 @@ function applyTheme(t) {
   else delete root.dataset.theme;
   localStorage.setItem('pago.theme', t);
   const dark = t === 'dark' || (t !== 'light' && !matchMedia('(prefers-color-scheme: light)').matches);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0F1217' : '#F5F6F8');
+  const bg = dark ? '#0F1217' : '#F5F6F8';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg);
+  setNativeStatusBar(dark, bg);
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme(localStorage.getItem('pago.theme') || 'system'));
 
@@ -346,6 +401,8 @@ function testbar() {
       await app.idb.put('meta', today(), 'lastSeen');
       draw();
       render(false);
+      syncWidgets().catch(() => {});
+      notify.writeSchedule(app.idb).catch(() => {});
     };
     bar.querySelector('[data-sum]').onclick = () => import('./views/summary.js').then((m) => m.showSummary(addDays(today(), -7), addDays(today(), -1)));
   };
@@ -359,6 +416,8 @@ function testbar() {
     shiftDays(n);
     draw();
     render(false);
+    syncWidgets().catch(() => {});
+    notify.writeSchedule(app.idb).catch(() => {});
     bar.classList.remove('busy');
     maybeSummary(app.idb);
   };
@@ -456,7 +515,7 @@ app.actions = {
 
 /* ---------- Service worker ---------- */
 function registerSW() {
-  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  if (isNative() || !('serviceWorker' in navigator) || location.protocol === 'file:') return;
   navigator.serviceWorker.register('sw.js').then((reg) => {
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;

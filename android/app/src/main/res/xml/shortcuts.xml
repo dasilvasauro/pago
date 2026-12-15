@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_expense"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_out"
+        android:shortcutShortLabel="@string/shortcut_expense_short"
+        android:shortcutLongLabel="@string/shortcut_expense_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.pago.finance"
+            android:targetClass="app.pago.finance.MainActivity">
+            <extra android:name="pago_action" android:value="open_novo_saida" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_income"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_in"
+        android:shortcutShortLabel="@string/shortcut_income_short"
+        android:shortcutLongLabel="@string/shortcut_income_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.pago.finance"
+            android:targetClass="app.pago.finance.MainActivity">
+            <extra android:name="pago_action" android:value="open_novo_entrada" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_plan"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_plan"
+        android:shortcutShortLabel="@string/shortcut_plan_short"
+        android:shortcutLongLabel="@string/shortcut_plan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.pago.finance"
+            android:targetClass="app.pago.finance.MainActivity">
+            <extra android:name="pago_action" android:value="open_planejar" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_calc"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_calc"
+        android:shortcutShortLabel="@string/shortcut_calc_short"
+        android:shortcutLongLabel="@string/shortcut_calc_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.pago.finance"
+            android:targetClass="app.pago.finance.MainActivity">
+            <extra android:name="pago_action" android:value="open_calc" />
+        </intent>
+    </shortcut>
+</shortcuts>

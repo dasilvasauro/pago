@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pago_bg">#0F1217</color>
+    <color name="pago_surface">#151920</color>
+    <color name="pago_surface_2">#1C212A</color>
+    <color name="pago_surface_3">#242A35</color>
+    <color name="pago_line">#262C36</color>
+    <color name="pago_text">#E8EBF0</color>
+    <color name="pago_muted">#8B93A1</color>
+    <color name="pago_dim">#5D6573</color>
+    <color name="pago_indigo">#7C8CFF</color>
+    <color name="pago_mint">#5FE3B5</color>
+    <color name="pago_pos">#5FE3B5</color>
+    <color name="pago_neg">#F2716B</color>
+    <color name="pago_neg_bg">#2E191B</color>
+    <color name="pago_warn">#F2C14E</color>
+    <color name="pago_on_primary">#0F1217</color>
+</resources>
