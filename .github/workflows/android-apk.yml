@@ -39,11 +39,15 @@ jobs:
         run: npm run prepare:web
 
       - name: Inject Firebase google-services.json (optional)
-        if: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON != '' }}
         env:
           GOOGLE_SERVICES_B64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
         run: |
-          echo "$GOOGLE_SERVICES_B64" | base64 --decode > android/app/google-services.json
+          if [ -n "$GOOGLE_SERVICES_B64" ]; then
+            echo "$GOOGLE_SERVICES_B64" | base64 --decode > android/app/google-services.json
+            echo "Injected google-services.json from secret."
+          else
+            echo "No FIREBASE_GOOGLE_SERVICES_JSON secret set; skipping."
+          fi
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
@@ -60,19 +64,23 @@ jobs:
           gradle-version: '8.7'
 
       - name: Decode release keystore (optional)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/pago-release.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/pago-release.jks" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/pago-release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/pago-release.jks" >> "$GITHUB_ENV"
+            echo "Decoded release keystore."
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret set; building debug APK only."
+          fi
 
       - name: Build Debug APK (installable sideload)
         working-directory: android
         run: gradle assembleDebug --no-daemon
 
       - name: Build Signed Release APK (when keystore secret is configured)
-        if: ${{ env.ANDROID_KEYSTORE_PATH != '' && (inputs.build_type == 'release' || startsWith(github.ref, 'refs/tags/v')) }}
+        if: env.ANDROID_KEYSTORE_PATH != '' && (github.event.inputs.build_type == 'release' || startsWith(github.ref, 'refs/tags/v'))
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
