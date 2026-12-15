@@ -399,8 +399,8 @@ export const SCENARIOS = [
       w.addBill({ dir: 'out', name: 'Streaming', amount: 6000, day: 21, priority: 'normal', source: { k: 'a', id: cc } });
       // Acordo vencendo dia 21
       w.addPlan({ name: 'Acordo Banco', kind: 'acordo', amount: 70000, n: 6, day: 21, startMonth: '2026-04', source: { k: 'a', id: cc } });
-      // Próximo salário dia 05/05
-      w.addBill({ dir: 'in', name: 'Salário', amount: 400000, day: 5, startMonth: '2026-05', source: { k: 'a', id: cc } });
+      // Próximo salário dia 28/04 (mantém o horizonte dentro de abril)
+      w.addBill({ dir: 'in', name: 'Salário', amount: 400000, day: 28, startMonth: '2026-04', source: { k: 'a', id: cc } });
 
       w.date = '2026-04-20';
       const plan = paymentPlan(w.snapshot(), w.date, 160000);

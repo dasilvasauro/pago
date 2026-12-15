@@ -9,7 +9,7 @@ for (const r of report.results) {
   const mark = r.ok ? 'PASS' : 'FAIL';
   console.log(`[${mark}] ${r.name} (${r.checks.length} verificações · ${r.ms}ms)`);
   if (!r.ok) {
-    console.error(`       Erro: ${r.error}`);
+    console.error(`::error::[FAIL] ${r.name}: ${r.error}`);
   }
 }
 
