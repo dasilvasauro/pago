@@ -41,15 +41,28 @@ jobs:
       - name: Prepare static PWA assets for Capacitor
         run: npm run prepare:web
 
-      - name: Inject Firebase google-services.json (optional)
+      - name: Inject Firebase Android config (optional)
         env:
           GOOGLE_SERVICES_B64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+          WEB_CLIENT_ID: ${{ secrets.FIREBASE_GOOGLE_WEB_CLIENT_ID }}
         run: |
           if [ -n "$GOOGLE_SERVICES_B64" ]; then
             echo "$GOOGLE_SERVICES_B64" | base64 --decode > android/app/google-services.json
             echo "Injected google-services.json from secret."
           else
             echo "No FIREBASE_GOOGLE_SERVICES_JSON secret set; skipping."
+          fi
+          if [ -n "$WEB_CLIENT_ID" ]; then
+            node --input-type=module -e '
+              import fs from "node:fs";
+              const p = "android/app/src/main/res/values/strings.xml";
+              const xml = fs.readFileSync(p, "utf8").replace(
+                /<string name="pago_web_client_id">.*?<\/string>/,
+                `<string name="pago_web_client_id">${process.env.WEB_CLIENT_ID.trim()}</string>`
+              );
+              fs.writeFileSync(p, xml, "utf8");
+            '
+            echo "Injected pago_web_client_id into strings.xml."
           fi
 
       - name: Sync Capacitor Android project
@@ -83,7 +96,7 @@ jobs:
         run: gradle assembleDebug --no-daemon
 
       - name: Build Signed Release APK (when keystore secret is configured)
-        if: env.ANDROID_KEYSTORE_PATH != '' && (github.event.inputs.build_type == 'release' || startsWith(github.ref, 'refs/tags/v'))
+        if: env.ANDROID_KEYSTORE_PATH != ''
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -93,13 +106,20 @@ jobs:
 
       - name: Collect APK outputs
         run: |
-          VERSION=$(node -p "require('./package.json').version")
+          VERSION=$(node -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('package.json','utf8')).version)")
           mkdir -p dist-apk
           cp android/app/build/outputs/apk/debug/app-debug.apk "dist-apk/Pago-v${VERSION}-debug.apk"
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk "dist-apk/Pago-v${VERSION}-release.apk"
           fi
           ls -lh dist-apk/
+          if [ -n "$ANDROID_KEYSTORE_PATH" ] && [ -f "$ANDROID_KEYSTORE_PATH" ]; then
+            echo "### Release Keystore SHA-1 / SHA-256 (cadastre no Firebase)" >> "$GITHUB_STEP_SUMMARY"
+            keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" -alias "${{ secrets.ANDROID_KEY_ALIAS }}" 2>/dev/null | grep -E "SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
+          else
+            echo "### APK Debug gerado (sem keystore fixa)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Para habilitar Login com Google no Android, cadastre uma keystore fixa (secret ANDROID_KEYSTORE_BASE64) + google-services.json (secret FIREBASE_GOOGLE_SERVICES_JSON). Veja ANDROID.md." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

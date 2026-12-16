@@ -45,6 +45,22 @@ export async function setNativeStatusBar(dark, color) {
   }
 }
 
+export async function nativeGoogleSignIn(serverClientId = '') {
+  const p = getPlugin();
+  if (!p) throw new Error('Login nativo indisponível fora do app Android.');
+  return p.googleSignIn({ serverClientId: serverClientId || '' });
+}
+
+export async function nativeGoogleSignOut() {
+  const p = getPlugin();
+  if (!p) return;
+  try {
+    await p.googleSignOut();
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function checkNativeNotificationPermission() {
   const p = getPlugin();
   if (!p) return false;

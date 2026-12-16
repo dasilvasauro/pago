@@ -4,6 +4,13 @@ import android.Manifest
 import android.graphics.Color
 import android.os.Build
 import androidx.core.view.WindowCompat
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import app.pago.finance.notifications.PagoNotificationManager
 import app.pago.finance.widgets.WidgetUtils
 import com.getcapacitor.JSObject
@@ -14,6 +21,13 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.lang.ref.WeakReference
@@ -38,6 +52,8 @@ class PagoNativePlugin : Plugin() {
         }
     }
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     override fun load() {
         super.load()
         instanceRef = WeakReference(this)
@@ -45,6 +61,7 @@ class PagoNativePlugin : Plugin() {
     }
 
     override fun handleOnDestroy() {
+        scope.cancel()
         if (instanceRef?.get() === this) {
             instanceRef = null
         }
@@ -167,5 +184,95 @@ class PagoNativePlugin : Plugin() {
             }
         }
         call.resolve(JSObject().put("ok", true))
+    }
+
+    private fun resolveWebClientId(explicit: String?): String {
+        if (!explicit.isNullOrBlank()) return explicit.trim()
+        val defaultId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        if (defaultId != 0) {
+            val v = context.getString(defaultId).trim()
+            if (v.isNotEmpty()) return v
+        }
+        val fallbackId = context.resources.getIdentifier("pago_web_client_id", "string", context.packageName)
+        if (fallbackId != 0) {
+            val v = context.getString(fallbackId).trim()
+            if (v.isNotEmpty()) return v
+        }
+        return ""
+    }
+
+    @PluginMethod
+    fun googleSignIn(call: PluginCall) {
+        val act = activity
+        if (act == null) {
+            call.reject("Atividade Android indisponível.", "NO_ACTIVITY")
+            return
+        }
+        val webClientId = resolveWebClientId(call.getString("serverClientId"))
+        if (webClientId.isEmpty()) {
+            call.reject(
+                "Login Google no Android requer configurar o app app.pago.finance no Firebase (SHA-1 + google-services.json ou Web Client ID). Veja ANDROID.md.",
+                "MISSING_WEB_CLIENT_ID",
+            )
+            return
+        }
+
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(webClientId)
+            .setAutoSelectEnabled(false)
+            .build()
+
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+
+        val credentialManager = CredentialManager.create(act)
+        scope.launch {
+            try {
+                val result = credentialManager.getCredential(act, request)
+                val cred = result.credential
+                if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    val tokenCred = GoogleIdTokenCredential.createFrom(cred.data)
+                    val ret = JSObject()
+                        .put("idToken", tokenCred.idToken)
+                        .put("email", tokenCred.id)
+                        .put("displayName", tokenCred.displayName ?: "")
+                        .put("photoUrl", tokenCred.profilePictureUri?.toString() ?: "")
+                    call.resolve(ret)
+                } else {
+                    call.reject("Tipo de credencial Google inesperado.", "INVALID_CREDENTIAL")
+                }
+            } catch (_: GetCredentialCancellationException) {
+                call.reject("Login cancelado.", "CANCELLED")
+            } catch (_: NoCredentialException) {
+                call.reject(
+                    "Nenhuma conta Google encontrada ou SHA-1 do APK não cadastrado no Firebase (pago-1124d).",
+                    "NO_CREDENTIAL",
+                )
+            } catch (e: GetCredentialException) {
+                call.reject(e.errorMessage?.toString() ?: e.message ?: "Erro ao autenticar com Google.", "GOOGLE_ERROR")
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Erro inesperado no login Google.", "UNKNOWN")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun googleSignOut(call: PluginCall) {
+        val act = activity
+        if (act == null) {
+            call.resolve(JSObject().put("ok", true))
+            return
+        }
+        val credentialManager = CredentialManager.create(act)
+        scope.launch {
+            try {
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            } catch (_: Exception) {
+                // Ignore clear state errors
+            }
+            call.resolve(JSObject().put("ok", true))
+        }
     }
 }

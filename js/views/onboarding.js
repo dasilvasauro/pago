@@ -123,13 +123,13 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
 
     const draw = () => {
       const pct = Math.round(((draft.step + 1) / TOTAL) * 100);
-      host.innerHTML = `<div class="gate-card ob-card">
-        <div class="ob-top">
-          <span class="ob-step">Etapa ${draft.step + 1} de ${TOTAL}</span>
-          <button type="button" class="gate-link ob-skipall" data-skipall>${rerun ? 'Fechar' : 'Pular tudo'}</button>
+      host.innerHTML = `<div class="gate-card wiz-card">
+        <div class="wiz-top">
+          <span class="wiz-step">Etapa ${draft.step + 1} de ${TOTAL}</span>
+          <button type="button" class="gate-link wiz-skipall" data-skipall>${rerun ? 'Fechar' : 'Pular tudo'}</button>
         </div>
-        <div class="ob-bar"><i style="width:${pct}%"></i></div>
-        <div class="ob-body" data-ob-body></div>
+        <div class="wiz-bar"><i style="width:${pct}%"></i></div>
+        <div class="wiz-body" data-ob-body></div>
       </div>`;
 
       host.querySelector('[data-skipall]').onclick = () => finish(true);
@@ -148,7 +148,7 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
       el.innerHTML = `
         <h2>Bem-vindo ao Pago</h2>
         <p class="gate-lead">Vamos deixar tudo com a sua cara em poucos passos. Você pode <b>pular qualquer etapa</b> e ajustar depois quando quiser.</p>
-        <div class="ob-highlights">
+        <div class="wiz-highlights">
           <div><b>Dívida real na hora</b><span>Cheque especial, cartões, acordos e contas atrasadas calculados automaticamente.</span></div>
           <div><b>Projeção e alertas</b><span>Veja quanto sobra no fim do mês e receba lembretes antes de vencer.</span></div>
         </div>
@@ -157,7 +157,7 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
           <div class="field"><span>Cor do seu perfil</span>${colorPicker('color', draft.color)}</div>
           <div class="field"><span>Tema</span>${seg('theme', [['system', 'Sistema'], ['dark', 'Escuro'], ['light', 'Claro']], draft.theme)}</div>
           <div class="field"><span>Destaque na tela inicial</span>${seg('heroMode', [['divida', 'Dívida total'], ['saldo', 'Saldo total']], draft.heroMode)}</div>
-          <div class="ob-foot">
+          <div class="wiz-foot">
             <button type="button" class="btn ghost" data-skip>Pular</button>
             <button type="submit" class="btn primary">Continuar</button>
           </div>
@@ -203,7 +203,7 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
           ${
             draft.salaryMode === 'bruto'
               ? `<label class="field"><span>Salário bruto mensal (R$)</span><input name="gross" inputmode="decimal" placeholder="0,00" value="${fmtInputMoney(draft.grossAmount)}"></label>
-                 <div class="ob-est" data-est>${draft.grossAmount > 0 ? `Líquido estimado: <b>${money(est.net)}</b> <small>(INSS ~${money(est.inss)} · IRRF ~${money(est.irrf)})</small>` : 'Digite o bruto para estimar o valor líquido automaticamente.'}</div>`
+                 <div class="wiz-est" data-est>${draft.grossAmount > 0 ? `Líquido estimado: <b>${money(est.net)}</b> <small>(INSS ~${money(est.inss)} · IRRF ~${money(est.irrf)})</small>` : 'Digite o bruto para estimar o valor líquido automaticamente.'}</div>`
               : `<label class="field"><span>Salário líquido mensal (R$)</span><input name="net" inputmode="decimal" placeholder="0,00" value="${fmtInputMoney(draft.netAmount)}"></label>`
           }
           <div class="field"><span>Frequência do recebimento</span>${seg('payFreq', [['1x', '1x por mês'], ['2x', '2x por mês (dividido)']], draft.payFreq)}</div>
@@ -231,7 +231,7 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
               <label class="field"><span>Dia da recarga</span><input name="vday" type="number" min="1" max="31" value="${draft.voucherDay}" inputmode="numeric"></label>
             </div>
           </details>
-          <div class="ob-foot">
+          <div class="wiz-foot">
             <button type="button" class="btn ghost" data-back>Voltar</button>
             <button type="button" class="btn ghost" data-skip>Pular</button>
             <button type="submit" class="btn primary">Continuar</button>
@@ -344,18 +344,18 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
           </div>
           <label class="field"><span>Dinheiro em espécie (opcional)</span><input name="cash" inputmode="decimal" placeholder="0,00" value="${fmtInputMoney(draft.cashBal)}"></label>
 
-          <div class="ob-subsec">
-            <div class="ob-subhead"><b>Cartões de crédito</b><span>${draft.cards.length} adicionado(s)</span></div>
+          <div class="wiz-subsec">
+            <div class="wiz-subhead"><b>Cartões de crédito</b><span>${draft.cards.length} adicionado(s)</span></div>
             ${
               draft.cards.length
-                ? `<ul class="ob-list">${draft.cards
+                ? `<ul class="wiz-list">${draft.cards
                     .map(
                       (c, i) => `<li><div><b>${esc(c.name)}</b><span>Limite ${money(c.limit)} · Fecha ${c.closingDay} · Vence ${c.dueDay}${c.openInv ? ` · Fatura ${money(c.openInv)}` : ''}</span></div><button type="button" class="btn small ghost danger-text" data-del-card="${i}">Remover</button></li>`,
                     )
                     .join('')}</ul>`
                 : ''
             }
-            <div class="ob-card-add">
+            <div class="wiz-card-add">
               <div class="grid2">
                 <label class="field"><span>Nome do cartão</span><input name="cname" placeholder="Ex.: Nubank Roxinho" maxlength="30"></label>
                 <label class="field"><span>Limite total (R$)</span><input name="climit" inputmode="decimal" placeholder="0,00"></label>
@@ -369,7 +369,7 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
             </div>
           </div>
 
-          <div class="ob-foot">
+          <div class="wiz-foot">
             <button type="button" class="btn ghost" data-back>Voltar</button>
             <button type="button" class="btn ghost" data-skip>Pular</button>
             <button type="submit" class="btn primary">Continuar</button>
@@ -448,10 +448,10 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
         <form class="form" data-f>
           ${
             draft.bills.length
-              ? `<div class="ob-bills">${draft.bills
+              ? `<div class="wiz-bills">${draft.bills
                   .map(
-                    (b, i) => `<div class="ob-bill-row" data-bi="${i}">
-                      <div class="ob-bill-top"><b>${esc(b.name)}</b><button type="button" class="btn small ghost danger-text" data-del-bill="${i}">Remover</button></div>
+                    (b, i) => `<div class="wiz-bill-row" data-bi="${i}">
+                      <div class="wiz-bill-top"><b>${esc(b.name)}</b><button type="button" class="btn small ghost danger-text" data-del-bill="${i}">Remover</button></div>
                       <div class="grid3">
                         <label class="field"><span>Valor (R$)</span><input data-bf="amount" inputmode="decimal" placeholder="0,00" value="${fmtInputMoney(b.amount)}"></label>
                         <label class="field"><span>Vence dia</span><input data-bf="day" type="number" min="1" max="31" value="${b.day}" inputmode="numeric"></label>
@@ -466,7 +466,7 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
             <input name="customName" placeholder="Outra conta (ex.: Academia)" maxlength="32">
             <button type="button" class="btn small ghost" data-add-custom>${icon('plus')}Adicionar</button>
           </div>
-          <div class="ob-foot">
+          <div class="wiz-foot">
             <button type="button" class="btn ghost" data-back>Voltar</button>
             <button type="button" class="btn ghost" data-skip>Pular</button>
             <button type="submit" class="btn primary">Continuar</button>
@@ -543,10 +543,10 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
                  <label class="field inline"><span>Som da notificação</span><select name="sound">${notify.SOUND_OPTIONS.map(([k, l]) => opt(k, l, draft.notifSound === k)).join('')}</select></label>
                  <div class="set-actions"><button type="button" class="btn small ghost" data-hear>Ouvir som</button></div>
                  <label class="switch"><input type="checkbox" name="mask" ${draft.notifMask ? 'checked' : ''}><span>Ocultar valores nas notificações</span></label>
-                 <div class="ob-tip"><b>5 Widgets prontos para sua tela inicial</b><span>Depois de entrar, pressione a tela inicial do celular → Widgets → Pago (Resumo, Vencimentos, Lançamento Rápido, Cartões e Cofrinho).</span></div>`
+                 <div class="wiz-tip"><b>5 Widgets prontos para sua tela inicial</b><span>Depois de entrar, pressione a tela inicial do celular → Widgets → Pago (Resumo, Vencimentos, Lançamento Rápido, Cartões e Cofrinho).</span></div>`
               : ''
           }
-          <div class="ob-foot">
+          <div class="wiz-foot">
             <button type="button" class="btn ghost" data-back>Voltar</button>
             <button type="button" class="btn ghost" data-skip>Pular</button>
             <button type="submit" class="btn primary">Continuar</button>
@@ -637,11 +637,11 @@ export function runOnboarding({ onThemeChange, rerun = false } = {}) {
 
           ${
             summaryItems.length
-              ? `<div class="ob-summary"><b>Resumo do que será configurado</b><ul>${summaryItems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`
+              ? `<div class="wiz-summary"><b>Resumo do que será configurado</b><ul>${summaryItems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`
               : ''
           }
 
-          <div class="ob-foot">
+          <div class="wiz-foot">
             <button type="button" class="btn ghost" data-back>Voltar</button>
             <button type="submit" class="btn primary">Concluir e abrir o Pago</button>
           </div>

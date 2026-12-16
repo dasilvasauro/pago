@@ -52,14 +52,30 @@ Dentro do app Android, abra **Ajustes → Lembretes**:
 
 ---
 
-## Opcional: Assinatura Release e Firebase no GitHub Actions
+## Login com Google no Android (Firebase `pago-1124d`)
 
-O APK Debug já instala direto em qualquer Android sem configurar secrets. Se quiser gerar também um **APK Release assinado** ou incluir o `google-services.json` do projeto Firebase `pago-1124d`:
+O app Android usa **Google Credential Manager nativo** (seletor oficial de contas do Android, sem WebView bloqueado) integrado ao Firebase Auth (`signInWithCredential`). Como o Google exige verificar a assinatura do APK para emitir o token, basta fazer essa configuração **uma única vez**:
 
-| GitHub Secret | Descrição |
+1. **Gere uma keystore fixa (1 vez)** para que o SHA-1 nunca mude entre builds:
+   ```bash
+   keytool -genkeypair -v -keystore pago-release.jks -alias pago -keyalg RSA -keysize 2048 -validity 10000
+   keytool -list -v -keystore pago-release.jks -alias pago
+   ```
+   Anote o **`SHA1`** exibido.
+2. **Cadastre o app Android no Firebase Console (`pago-1124d`):**
+   - Abra **Configurações do projeto → Seus apps → Adicionar app → Android**.
+   - **Nome do pacote Android:** `app.pago.finance`
+   - **Certificado SHA-1:** cole o `SHA1` do passo 1.
+   - Baixe o arquivo **`google-services.json`** gerado.
+3. **Adicione os secrets no GitHub** (*Settings → Secrets and variables → Actions*):
+
+| GitHub Secret | Como preencher |
 | :--- | :--- |
-| `FIREBASE_GOOGLE_SERVICES_JSON` | Conteúdo do `google-services.json` (app Android `app.pago.finance` no Firebase) em Base64 |
-| `ANDROID_KEYSTORE_BASE64` | Arquivo `.jks` / `.keystore` em Base64 |
+| `FIREBASE_GOOGLE_SERVICES_JSON` | `google-services.json` convertido em Base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes("google-services.json"))`) |
+| `FIREBASE_GOOGLE_WEB_CLIENT_ID` | *(Opcional se já enviou o `google-services.json`)* Web Client ID `*.apps.googleusercontent.com` de *Authentication → Sign-in method → Google → Configuração do SDK da Web* |
+| `ANDROID_KEYSTORE_BASE64` | `pago-release.jks` convertido em Base64 |
 | `ANDROID_KEYSTORE_PASSWORD` | Senha da keystore |
-| `ANDROID_KEY_ALIAS` | Alias da chave |
+| `ANDROID_KEY_ALIAS` | `pago` |
 | `ANDROID_KEY_PASSWORD` | Senha da chave |
+
+4. **Gere um build Release** (tag `v*` ou *Actions → Build Android APK → Run workflow → release*) e instale o `Pago-v*-release.apk` — o botão **Entrar com Google** abrirá o seletor nativo do Android e sincronizará diretamente com seu espaço no Firestore!

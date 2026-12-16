@@ -14,6 +14,7 @@
 // depois da exclusão (estabilidade causal) e passaram 30 dias. Uma réplica que ficou fora
 // além desse horizonte faz uma reconciliação completa ao voltar.
 import * as store from './store.js';
+import { isNative, nativeGoogleSignIn, nativeGoogleSignOut } from './native.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1';
 const DAY = 86400000;
@@ -89,6 +90,12 @@ export async function currentUser() {
 
 export async function signIn() {
   const { auth, A } = await loadFirebase();
+  if (isNative()) {
+    const res = await nativeGoogleSignIn(cloudConfig?.googleWebClientId || '');
+    if (!res?.idToken) throw new Error('Não foi possível obter o token do Google no Android.');
+    const cred = A.GoogleAuthProvider.credential(res.idToken);
+    return (await A.signInWithCredential(auth, cred)).user;
+  }
   const provider = new A.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
@@ -104,6 +111,7 @@ export async function signIn() {
 
 export async function signOut() {
   stopSync();
+  if (isNative()) await nativeGoogleSignOut();
   if (!fb) return;
   await fb.A.signOut(fb.auth);
 }

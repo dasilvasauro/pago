@@ -1,5 +1,5 @@
 // Service worker do Pago: app disponível offline + lembretes periódicos.
-const VERSION = 'pago-v1.9.0';
+const VERSION = 'pago-v1.9.1';
 const SHELL = [
   './',
   'index.html',

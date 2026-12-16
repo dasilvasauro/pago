@@ -60,7 +60,9 @@ export function welcome() {
         resolve(await afterGoogle(user));
       } catch (e) {
         busy(false);
-        err(e.code === 'auth/popup-closed-by-user' ? '' : 'Não foi possível entrar. Verifique a conexão e tente de novo.');
+        const code = e?.code || '';
+        if (code === 'auth/popup-closed-by-user' || code === 'CANCELLED') err('');
+        else err(e?.message || 'Não foi possível entrar. Verifique a conexão e tente de novo.');
       }
     });
   });

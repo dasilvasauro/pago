@@ -4,6 +4,7 @@
     <string name="title_activity_main">Pago</string>
     <string name="package_name">app.pago.finance</string>
     <string name="custom_url_scheme">app.pago.finance</string>
+    <string name="pago_web_client_id"></string>
 
     <string name="shortcut_expense_short">Saída</string>
     <string name="shortcut_expense_long">Registrar nova saída</string>
