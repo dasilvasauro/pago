@@ -82,11 +82,23 @@ jobs:
       - name: Decode release keystore (optional)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/pago-release.jks"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/pago-release.jks" >> "$GITHUB_ENV"
-            echo "Decoded release keystore."
+            echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/pago-raw.p12"
+            SRC_ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/pago-raw.p12" -storepass "$KS_PASS" | awk -F',' '/PrivateKeyEntry/ {print $1; exit}')
+            echo "Detected keystore alias: ${SRC_ALIAS:-<none>}"
+            if [ -n "$SRC_ALIAS" ] && [ "$SRC_ALIAS" != "$KEY_ALIAS" ]; then
+              keytool -importkeystore \
+                -srckeystore "$RUNNER_TEMP/pago-raw.p12" -srcstoretype PKCS12 -srcstorepass "$KS_PASS" -srcalias "$SRC_ALIAS" \
+                -destkeystore "$RUNNER_TEMP/pago-release.p12" -deststoretype PKCS12 -deststorepass "$KS_PASS" -destalias "$KEY_ALIAS" -destkeypass "$KEY_PASS"
+            else
+              cp "$RUNNER_TEMP/pago-raw.p12" "$RUNNER_TEMP/pago-release.p12"
+            fi
+            keytool -list -v -keystore "$RUNNER_TEMP/pago-release.p12" -storetype PKCS12 -storepass "$KS_PASS" -alias "$KEY_ALIAS" | grep -E "Alias name:|SHA1:|SHA256:" || true
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/pago-release.p12" >> "$GITHUB_ENV"
           else
             echo "No ANDROID_KEYSTORE_BASE64 secret set; building debug APK only."
           fi
